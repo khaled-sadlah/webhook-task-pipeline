@@ -1,0 +1,72 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Pipeline {
+  id           String   @id @default(cuid())
+  name         String
+  webhookToken String   @unique
+  actionType   String
+  actionConfig Json
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+
+  subscribers  Subscriber[]
+  events       WebhookEvent[]
+  jobs         Job[]
+}
+
+model Subscriber {
+  id         String   @id @default(cuid())
+  pipelineId String
+  targetUrl  String
+  createdAt  DateTime @default(now())
+
+  pipeline   Pipeline @relation(fields: [pipelineId], references: [id])
+  deliveries DeliveryAttempt[]
+}
+
+model WebhookEvent {
+  id         String   @id @default(cuid())
+  pipelineId String
+  payload    Json
+  createdAt  DateTime @default(now())
+
+  pipeline   Pipeline @relation(fields: [pipelineId], references: [id])
+  job        Job?
+}
+
+model Job {
+  id         String   @id @default(cuid())
+  pipelineId String
+  eventId    String   @unique
+  status     String   @default("pending")
+  result     Json?
+  error      String?
+  createdAt  DateTime @default(now())
+  startedAt  DateTime?
+  finishedAt DateTime?
+
+  pipeline   Pipeline         @relation(fields: [pipelineId], references: [id])
+  event      WebhookEvent     @relation(fields: [eventId], references: [id])
+  deliveries DeliveryAttempt[]
+}
+
+model DeliveryAttempt {
+  id           String   @id @default(cuid())
+  jobId        String
+  subscriberId String
+  attempt      Int
+  status       String
+  responseCode Int?
+  error        String?
+  createdAt    DateTime @default(now())
+
+  job          Job        @relation(fields: [jobId], references: [id])
+  subscriber   Subscriber @relation(fields: [subscriberId], references: [id])
+}
